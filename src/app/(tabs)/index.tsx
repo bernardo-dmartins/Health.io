@@ -9,9 +9,9 @@ import { Card, Fab, FadeIn, IconBadge, IconButton, IconName, PressableScale, Row
 import { num } from '@/lib/format';
 import { addDays, friendlyDay, fromKey, startOfWeek, todayKey, weekDays, weekdayShort } from '@/lib/dates';
 import { MEAL_ICONS, MEAL_LABELS, MEAL_ORDER, mealForNow, TRAINING_LABELS } from '@/lib/labels';
-import { dayTotals, round, sumMacros, workoutKcal } from '@/lib/nutrition';
+import { round, sumMacros, workoutKcal } from '@/lib/nutrition';
 import { dailyRecommendations } from '@/lib/recommendations';
-import type { Macros, MealType } from '@/lib/types';
+import type { Macros, MealEntry, MealType } from '@/lib/types';
 import { useStore } from '@/store/AppStore';
 import { colors, font, gradients, radius, space } from '@/theme';
 
@@ -33,10 +33,12 @@ const MEAL_COLORS: Record<MealType, string> = {
   ceia: colors.protein,
 };
 
+const NO_ENTRIES: MealEntry[] = [];
+
 type Toast = { text: string; undo?: () => void; action?: { label: string; onPress: () => void } };
 
 export default function TodayScreen() {
-  const { data, targets, addWater, copyMeal, addWorkout, removeWorkout } = useStore();
+  const { data, entriesByDate, saveError, targets, addWater, copyMeal, addWorkout, removeWorkout } = useStore();
   const [date, setDate] = useState(todayKey());
   const [open, setOpen] = useState<MealType | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
@@ -45,8 +47,8 @@ export default function TodayScreen() {
   const contentW = Math.min(width, 640) - space.lg * 2;
   const profile = data.profile;
 
-  const dayEntries = useMemo(() => data.entries.filter((e) => e.date === date), [data.entries, date]);
-  const totals = useMemo(() => dayTotals(data.entries, date), [data.entries, date]);
+  const dayEntries = useMemo(() => entriesByDate.get(date) ?? NO_ENTRIES, [entriesByDate, date]);
+  const totals = useMemo(() => sumMacros(dayEntries.map((e) => e.macros)), [dayEntries]);
   const workouts = useMemo(() => data.workouts.filter((w) => w.date === date), [data.workouts, date]);
   const burned = workouts.reduce((a, w) => a + w.kcal, 0);
   const water = data.water[date] ?? 0;
@@ -120,11 +122,20 @@ export default function TodayScreen() {
           <IconButton icon="chevron-forward" size={18} filled={colors.card} onPress={() => setDate(addDays(date, 1))} label="Próximo dia" />
         </Row>
 
+        {saveError && (
+          <Card onPress={() => router.push('/backup')} style={{ backgroundColor: colors.danger + '1F', paddingVertical: space.md }}>
+            <Row style={{ alignItems: 'flex-start' }}>
+              <Ionicons name="warning" size={20} color={colors.danger} />
+              <Text style={[font.small, { color: colors.text, flex: 1 }]}>{saveError}</Text>
+            </Row>
+          </Card>
+        )}
+
         {/* Semana */}
         <Row style={{ justifyContent: 'space-between' }} gap={0}>
           {week.map((d) => {
             const sel = d === date;
-            const kcal = dayTotals(data.entries, d).kcal;
+            const kcal = (entriesByDate.get(d) ?? NO_ENTRIES).reduce((a, e) => a + e.macros.kcal, 0);
             return (
               <Pressable
                 key={d}
@@ -225,7 +236,7 @@ export default function TodayScreen() {
             const items = dayEntries.filter((e) => e.meal === meal);
             const m = sumMacros(items.map((e) => e.macros));
             const isOpen = open === meal && items.length > 0;
-            const canRepeat = !items.length && data.entries.some((e) => e.date === yesterday && e.meal === meal);
+            const canRepeat = !items.length && (entriesByDate.get(yesterday) ?? NO_ENTRIES).some((e) => e.meal === meal);
             return (
               <Card key={meal} style={{ paddingVertical: space.md, gap: 10 }}>
                 <Row>

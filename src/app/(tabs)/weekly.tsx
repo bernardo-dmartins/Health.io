@@ -21,14 +21,14 @@ function verdict(score: number, logged: number) {
 }
 
 export default function WeeklyScreen() {
-  const { data, targets } = useStore();
+  const { data, entriesByDate, targets } = useStore();
   const [start, setStart] = useState(startOfWeek(todayKey()));
   const [view, setView] = useState<View_>('kcal');
   const [showAll, setShowAll] = useState(false);
   const { width } = useWindowDimensions();
   const chartW = Math.min(width, 640) - space.lg * 4;
 
-  const week = useMemo(() => (targets ? computeWeek(data, start, targets) : null), [data, start, targets]);
+  const week = useMemo(() => (targets ? computeWeek(data, start, targets, entriesByDate) : null), [data, start, targets, entriesByDate]);
   if (!week || !targets) return <Screen>{null}</Screen>;
 
   const isCurrent = start === startOfWeek(todayKey());

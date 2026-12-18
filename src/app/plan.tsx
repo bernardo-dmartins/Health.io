@@ -5,30 +5,30 @@ import { Text, View } from 'react-native';
 import { RecommendationCard } from '@/components/RecommendationCard';
 import { Button, Card, IconName, Row, Screen, SectionTitle } from '@/components/ui';
 import { todayKey } from '@/lib/dates';
-import { dayTotals } from '@/lib/nutrition';
+import { sumMacros } from '@/lib/nutrition';
 import { buildPlan, dailyRecommendations } from '@/lib/recommendations';
 import { useStore } from '@/store/AppStore';
 import { colors, font, space } from '@/theme';
 
 export default function PlanScreen() {
-  const { data, targets } = useStore();
+  const { data, entriesByDate, targets } = useStore();
   const p = data.profile;
   const today = todayKey();
 
   const plan = useMemo(() => (p ? buildPlan(p) : null), [p]);
   const recs = useMemo(() => {
     if (!p || !targets) return [];
-    const entries = data.entries.filter((e) => e.date === today);
+    const entries = entriesByDate.get(today) ?? [];
     return dailyRecommendations({
       profile: p,
       targets,
-      totals: dayTotals(data.entries, today),
+      totals: sumMacros(entries.map((e) => e.macros)),
       workouts: data.workouts.filter((w) => w.date === today),
       waterMl: data.water[today] ?? 0,
       mealsLogged: Array.from(new Set(entries.map((e) => e.meal))),
       isToday: true,
     });
-  }, [p, targets, data, today]);
+  }, [p, targets, data, entriesByDate, today]);
 
   if (!p || !plan) return <Screen edges={[]}>{null}</Screen>;
 

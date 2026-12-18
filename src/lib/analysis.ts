@@ -1,7 +1,7 @@
 import { addDays, weekDays, weekdayShort } from './dates';
 import { MEAL_LABELS } from './labels';
-import { baseExpenditure, dayTotals, round, sumMacros, ZERO_MACROS } from './nutrition';
-import type { AppData, MacroTargets, Macros, MealType, Workout } from './types';
+import { baseExpenditure, round, sumMacros, ZERO_MACROS } from './nutrition';
+import type { AppData, MacroTargets, Macros, MealEntry, MealType, Workout } from './types';
 
 export interface DayStats {
   date: string;
@@ -51,13 +51,25 @@ export interface WeekStats {
   insights: Insight[];
 }
 
-export function computeWeek(data: AppData, start: string, targets: MacroTargets): WeekStats {
+export function computeWeek(
+  data: AppData,
+  start: string,
+  targets: MacroTargets,
+  byDate?: ReadonlyMap<string, MealEntry[]>,
+): WeekStats {
   const keys = weekDays(start);
+  // usa o índice por data quando disponível; senão filtra só uma vez a semana
+  const index =
+    byDate ??
+    data.entries.reduce((m, e) => {
+      if (e.date >= keys[0] && e.date <= keys[6]) m.set(e.date, [...(m.get(e.date) ?? []), e]);
+      return m;
+    }, new Map<string, MealEntry[]>());
   const base = data.profile ? baseExpenditure(data.profile) : 0;
 
   const days: DayStats[] = keys.map((date) => {
-    const dayEntries = data.entries.filter((e) => e.date === date);
-    const totals = dayTotals(data.entries, date);
+    const dayEntries = index.get(date) ?? [];
+    const totals = sumMacros(dayEntries.map((e) => e.macros));
     const workouts = data.workouts.filter((w) => w.date === date);
     const workoutKcal = workouts.reduce((a, w) => a + w.kcal, 0);
     const mealTypes = Array.from(new Set(dayEntries.map((e) => e.meal)));
@@ -101,7 +113,7 @@ export function computeWeek(data: AppData, start: string, targets: MacroTargets)
     .map(([meal, count]) => ({ meal, label: MEAL_LABELS[meal], count }))
     .sort((a, b) => b.count - a.count);
 
-  const weekEntries = data.entries.filter((e) => keys.includes(e.date));
+  const weekEntries = keys.flatMap((k) => index.get(k) ?? []);
   const foodMap = new Map<string, { name: string; count: number; kcal: number }>();
   weekEntries.forEach((e) => {
     const cur = foodMap.get(e.food.name) ?? { name: e.food.name, count: 0, kcal: 0 };

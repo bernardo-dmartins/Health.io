@@ -85,6 +85,21 @@ eas build --platform ios --profile preview   # requer conta Apple Developer
 
 Depois é possível distribuir via TestFlight com `eas submit --platform ios`.
 
+## Dados e armazenamento
+
+Tudo fica salvo só no aparelho:
+
+- **Web (app da tela inicial):** IndexedDB, com cota muito maior que o `localStorage` (~5 MB no
+  Safari). Os dados são divididos em uma parte pequena (ficha, treinos, água, favoritos) e uma
+  chave por mês de refeições — registrar algo regrava só o mês atual. Um diário síncrono de
+  alterações garante que nada se perde se o app for fechado logo após um registro.
+- **iOS/Android (build nativo):** AsyncStorage, no mesmo formato por mês.
+- Alimentos da TACO e da base do app ficam salvos no histórico como referência (id, nome e
+  valores por 100 g) e são completados ao abrir; o backup exportado traz tudo completo.
+- **Migração automática:** quem tinha dados no formato antigo (`@macros/data/v1`) tem tudo
+  convertido na primeira abertura; o formato antigo só é apagado numa abertura seguinte, depois
+  de conferir que a quantidade de registros bate.
+
 ## Estrutura
 
 ```
@@ -103,7 +118,9 @@ src/
     notifications.tsx  configurações de lembretes
   components/          UI, gráficos, formulário da ficha
   lib/                 cálculos nutricionais, API, base local, análise semanal, recomendações, notificações
-  store/AppStore.tsx   estado global + persistência
+  lib/storage.ts       IndexedDB (web) / AsyncStorage (nativo)
+  lib/persistence.ts   formato salvo v2 (por mês), migração do v1 e diário
+  store/AppStore.tsx   estado global, gravação incremental e diário de alterações
 public/icons/          ícones da versão web
 scripts/build-pwa.mjs  transforma o export web em app instalável (manifest, service worker)
 ```

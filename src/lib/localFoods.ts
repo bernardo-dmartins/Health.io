@@ -238,3 +238,6 @@ export function fitsRestrictions(food: Food, restrictions: DietRestriction[]): b
   const tags = food.tags ?? [];
   return restrictions.every((r) => !EXCLUDED_TAGS[r].some((t) => tags.includes(t)));
 }
+
+/** Acesso direto por id aos alimentos da base do app (básicos + TACO) */
+export const FOOD_BY_ID: ReadonlyMap<string, Food> = new Map([...TACO_FOODS, ...LOCAL_FOODS].map((f) => [f.id, f]));
